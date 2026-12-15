@@ -10,7 +10,15 @@ add_analysis(ma, name, x)
 \arguments{
   \item{ma}{A clinical object to which results will be attached.}
   \item{name}{The name (string) of the analysis.}
-  \item{x}{The result object (e.g., data frame, matrix) to attach.}
+  \item{x}{A numeric, factor, character, or logical feature vector with one value per entry in the grouping variable. Character and logical vectors are treated as categorical.}
+}
+\details{
+The result columns follow the grouping levels in \code{ma}, with an optional
+Total column. Existing summary rows are aligned by column name before
+appending. Missing group columns in an existing table are restored with
+\code{NA}; unknown or duplicated columns produce an error rather than being
+discarded. A feature observed in fewer than two groups has no comparison
+p-value, but its summary can still be appended.
 }
 \value{
   Returns the updated clinical object with the new analysis appended.

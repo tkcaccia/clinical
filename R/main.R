@@ -39,7 +39,8 @@ function (name, x, y,
     A = x[y == ll[1]]
     B = x[y == ll[2]]
     nn = length(levels(y))
-    nn2 = length(unique(y[!is.na(x)]))
+    nn2 = length(unique(y[!is.na(x) & !is.na(y)]))
+    pval = NA_real_
     v = data.frame(matrix(nrow = 1, ncol = nn + 3))
     v[1, 1] = name
     if (nn == 2 & nn2 > 1) {
@@ -66,7 +67,7 @@ function (name, x, y,
         v[1, 2:(1 + nn)] = tapply(x, y, function(x) txtsummary(x, f=center,
                                                                digits = digits, scientific = scientific, range = range))
         v[1, nn + 2] = txtsummary(x, f=center,digits = digits, scientific = scientific)
-        if (nn2 == 1) {
+        if (nn2 < 2) {
             v[1, nn + 3] = NA
         }
         else {
@@ -94,10 +95,13 @@ function (name, x, y,
     if (!total.column) {
         v = v[, -(nn + 2)]
     }
-    if(length(x)<5000){                                
-      sha=shapiro.test(x)$p.value 
-      attr(v, "shapiro test") = sha                              
+    observed = x[!is.na(x)]
+    sha = NA_real_
+    if (length(observed) >= 3 && length(observed) <= 5000 &&
+        all(is.finite(observed)) && length(unique(observed)) > 1) {
+      sha = shapiro.test(observed)$p.value
     }
+    attr(v, "shapiro test") = sha
     attr(v, "p-value") = pval
     return(v)
 } 
@@ -200,7 +204,7 @@ function (name, x, y, total.column = FALSE,  ...)
                 1)
   tc[, c(colSums(t0), -1) == 0] = "-"
   v = NULL
-  if (nrow(t0) == 1) {
+  if (sum(rowSums(t0) > 0) < 2 || sum(colSums(t0) > 0) < 2) {
     p.value = NA
     v[nn + 3] = ""
   }
@@ -425,20 +429,25 @@ multi_test = function(x, labels, ...){
 setClassUnion("matrixOrNULL", c("data.frame","matrix", "NULL"))
 setClassUnion("numericOrFactor", c("numeric", "factor"))
 
-# Define the S4 class
+# Summary columns are determined by the cohort, not by each feature's missingness.
+.clinical_columns = function(y, total.column) {
+  c("Feature", levels(as.factor(y)), if (total.column) "Total", "p-value")
+}
+
+# Slot x stores formatted summary rows, not patient-level numeric observations.
 setClass(
   "clinical.table",
-  slots = c(x = "matrixOrNULL", 
+  slots = c(x = "matrixOrNULL",
             y = "numericOrFactor",
             total.column = "logical"),
   validity = function(object) {
-    if (!is.null(object@x)) {
-      if (!is.numeric(object@x)) {
-        return("Slot 'x' must be a numeric matrix or NULL.")
-      }
-      if (nrow(object@x) != length(object@y)) {
-        return("Number of rows in 'x' must match length of 'y'.")
-      }
+    if (length(object@total.column) != 1L || is.na(object@total.column)) {
+      return("Slot 'total.column' must be a single non-missing logical value.")
+    }
+    if (!is.null(object@x) &&
+        !identical(colnames(object@x),
+                   .clinical_columns(object@y, object@total.column))) {
+      return("Summary columns must match the grouping levels and total.column setting.")
     }
     TRUE
   }
@@ -458,18 +467,39 @@ initialization = function(y, total.column = FALSE){
   ma
 }
 
-add_analysis = function(ma,name,x){
-  if(is.numeric(x)){
-    temp=continuous.test(name,x,ma@y,total.column = ma@total.column)
+add_analysis = function(ma, name, x) {
+  if (!methods::is(ma, "clinical.table")) {
+    stop("ma must be a clinical.table object created by initialization().")
   }
-  if(is.factor(x)){
-    temp=categorical.test(name,x,ma@y,total.column = ma@total.column)
+  if (!is.atomic(x) || !is.null(dim(x)) || length(x) != length(ma@y)) {
+    stop("x must be a vector with the same length as the grouping variable.")
   }
-  ma@x=rbind(ma@x,as.data.frame(temp))
+  if (is.character(x) || is.logical(x)) {
+    x = as.factor(x)
+  }
+  if (is.numeric(x)) {
+    temp = continuous.test(name, x, ma@y, total.column = ma@total.column)
+  } else if (is.factor(x)) {
+    temp = categorical.test(name, x, ma@y, total.column = ma@total.column)
+  } else {
+    stop("x must be numeric, a factor, character, or logical.")
+  }
+
+  columns = .clinical_columns(ma@y, ma@total.column)
+  align = function(table) {
+    table = as.data.frame(table, stringsAsFactors = FALSE)
+    if (anyDuplicated(names(table)) || any(!names(table) %in% columns) ||
+        !all(c("Feature", "p-value") %in% names(table))) {
+      stop("Analysis columns do not match the object's grouping levels and total.column setting.")
+    }
+    for (column in setdiff(columns, names(table))) {
+      table[[column]] = rep(NA_character_, nrow(table))
+    }
+    table[, columns, drop = FALSE]
+  }
+  temp = align(temp)
+  previous = if (is.null(ma@x)) NULL else align(ma@x)
+  ma@x = rbind(previous, temp)
+  methods::validObject(ma)
   ma
 }
-
-
-
-
-
