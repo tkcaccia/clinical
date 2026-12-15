@@ -5,9 +5,11 @@
   This function appends the results of an analysis to a clinical object.
 }
 \usage{
-add_analysis(ma, name, x)
+add_analysis(ma, name, x, ...)
 }
 \arguments{
+  \item{...}{Additional arguments forwarded to the selected analysis function,
+  such as \code{simulate.p.value} and \code{B} for Fisher testing.}
   \item{ma}{A clinical object to which results will be attached.}
   \item{name}{The name (string) of the analysis.}
   \item{x}{A numeric, factor, character, or logical feature vector with one value per entry in the grouping variable. Character and logical vectors are treated as categorical.}

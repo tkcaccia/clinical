@@ -19,6 +19,21 @@ categorical.test (name,x,y,total.column=FALSE,...)
 
 }
 
+\details{
+For unordered categories, Fisher's exact test is attempted first. If the default
+exact calculation fails with a FEXACT computational error, the function warns
+and retries using Monte Carlo simulation with \code{B = 100000} replicates.
+Set a seed before calling for reproducibility. The smallest possible simulated
+p-value is \code{1 / (B + 1)}; it is not an exact tail probability.
+
+Arguments in \code{...} are forwarded to \code{fisher.test}, including
+\code{workspace}, \code{B}, and \code{simulate.p.value}. An explicit
+\code{simulate.p.value = FALSE} requests exact calculation without automatic
+fallback. An explicit \code{simulate.p.value = TRUE} requests simulation
+immediately. Unused factor levels remain in the displayed summaries but rows
+and columns with zero margins are removed from the test table.
+The \code{"test method"} attribute records the Fisher test method used.
+}
 \value{
     The function returns a table with the summarized information and The p-value computated using the Fisher's test.
   }

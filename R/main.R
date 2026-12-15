@@ -204,6 +204,7 @@ function (name, x, y, total.column = FALSE,  ...)
 {  
   y = as.factor(y)
   nn = length(levels(y))
+  test.method = NULL
   t0 = table(x, y)
   ta = cbind(t0, as.matrix(table(x)))
   tb = sprintf("%.1f", t(t(ta)/colSums(ta)) * 100)
@@ -224,7 +225,24 @@ function (name, x, y, total.column = FALSE,  ...)
         p.value = jonckheere.test(as.numeric(x), as.numeric(y), alternative = "two.sided", nperm = 10000)$p.value
       }
     }else{
-      p.value = fisher.test(t0, workspace = 10^7, ...)$p.value
+      fisher.args = list(...)
+      if (is.null(fisher.args$workspace)) fisher.args$workspace = 10^7
+      # Keep unused levels in the display, but simulation needs positive margins.
+      fisher.args$x = t0[rowSums(t0) > 0, colSums(t0) > 0, drop = FALSE]
+      result = tryCatch(do.call(fisher.test, fisher.args), error = function(error) {
+        if (!is.null(fisher.args$simulate.p.value) ||
+            !grepl("FEXACT", conditionMessage(error), fixed = TRUE)) {
+          stop(error)
+        }
+        fisher.args$simulate.p.value = TRUE
+        if (is.null(fisher.args$B)) fisher.args$B = 100000L
+        warning(paste0("Exact Fisher test exceeded computational limits; ",
+                       "using Monte Carlo simulation (B = ", fisher.args$B,
+                       "). Set a seed for reproducible results."), call. = FALSE)
+        do.call(fisher.test, fisher.args)
+      })
+      p.value = result$p.value
+      test.method = result$method
     }
     v[nn + 3] = format(p.value, digits = 3, scientific = TRUE)
   }
@@ -239,6 +257,7 @@ function (name, x, y, total.column = FALSE,  ...)
     cc = cc[, -(nn + 2)]
   }
   attr(cc, "p-value") = p.value
+  attr(cc, "test method") = test.method
   attr(cc, "shapiro test") = NA
   return(cc)
 }
@@ -474,7 +493,7 @@ initialization = function(y, total.column = FALSE){
   ma
 }
 
-add_analysis = function(ma, name, x) {
+add_analysis = function(ma, name, x, ...) {
   if (!methods::is(ma, "clinical.table")) {
     stop("ma must be a clinical.table object created by initialization().")
   }
@@ -485,9 +504,9 @@ add_analysis = function(ma, name, x) {
     x = as.factor(x)
   }
   if (is.numeric(x)) {
-    temp = continuous.test(name, x, ma@y, total.column = ma@total.column)
+    temp = continuous.test(name, x, ma@y, total.column = ma@total.column, ...)
   } else if (is.factor(x)) {
-    temp = categorical.test(name, x, ma@y, total.column = ma@total.column)
+    temp = categorical.test(name, x, ma@y, total.column = ma@total.column, ...)
   } else {
     stop("x must be numeric, a factor, character, or logical.")
   }
