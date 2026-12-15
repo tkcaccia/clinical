@@ -63,3 +63,13 @@ for (feature in c("Gender", "Gleason score", "BMI", "Age")) {
   ma <- add_analysis(ma, feature, prostate[, feature])
 }
 stopifnot(validObject(ma), all(c("Hospital A", "Hospital B") %in% names(ma@x)))
+
+# Character features must not pick up an unrelated global 'temp' from old code.
+temp <- data.frame(Feature = "stale global result", unrelated = "old value")
+y <- factor(rep(c("BPH", "Cancer"), each = 4))
+ma <- initialization(y)
+ma <- add_analysis(ma, "Gleason Score", c(NA, NA, NA, NA, "6", "7", "8", "9"))
+ma <- add_analysis(ma, "BMI", c(20, 22, NA, 25, 24, NA, 27, 29))
+stopifnot(validObject(ma), ncol(ma@x) == 4L,
+          !any(ma@x$Feature == "stale global result"))
+rm(temp)
