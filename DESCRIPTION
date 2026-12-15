@@ -1,6 +1,6 @@
 Package: clinical
-Version: 0.1
-Date: 2025-06-04
+Version: 0.2
+Date: 2026-12-15
 Authors@R: c(person("Stefano", "Cacciatore", role = c("aut", "trl", "cre"), email = "tkcaccia@gmail.com", comment = c(ORCID = "0000-0001-7052-7156")))
 Maintainer: Stefano Cacciatore <tkcaccia@gmail.com>
 Title: Clinical Metadata Exploration and Feature Matching
